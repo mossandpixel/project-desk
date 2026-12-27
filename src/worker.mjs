@@ -3,11 +3,14 @@ import { createCli, mapLimit } from './cli.mjs';
 import { readTaskFile, scanProject, taskConfig, TASK_DEFAULTS } from './tasks.mjs';
 import { isAbsolute, relative } from 'node:path';
 import { botAvatarFields, createMascots, projectIcon } from './avatars.mjs';
+import { botIdOf, fileName, normalizeReleases, readReleaseFile, resolveListPath } from './releases.mjs';
+import { watch } from 'node:fs';
+import { basename, dirname } from 'node:path';
 
 /** Panel input may be missing or null (`orca plugin dev request` without --data sends null). */
 const obj = value => (value && typeof value === 'object' && !Array.isArray(value) ? value : {});
 
-const SETTINGS = { rangeDays: 14, showSessionTitles: true, showPairedHosts: false, language: 'auto', readTaskFolders: false, ...TASK_DEFAULTS };
+const SETTINGS = { rangeDays: 14, showSessionTitles: true, showPairedHosts: false, language: 'auto', readTaskFolders: false, releaseFile: '', showReleasesTab: true, ...TASK_DEFAULTS };
 let state;
 
 /** Test seam: `createWorker({ cli, now })` returns an activate with stand-ins. */
@@ -25,7 +28,7 @@ function activateWith(orca, deps) {
   // Sessions per workspace, reused while the workspace's latest activity has not moved.
   const sessionCache = new Map();
   let botCache = null;
-  state = { sessionCache };
+  state = { sessionCache, releaseWatch: null };
 
   const settings = async () => {
     try { return { ...SETTINGS, ...(await orca.host.call('settings.get')).settings }; }
@@ -143,6 +146,57 @@ function activateWith(orca, deps) {
     }
   });
 
+  // ---------- Releases tab ----------
+  // One file, the path the person set. It is watched while the worker runs, so the tab redraws
+  // when the list changes; the panel also asks again now and then in case the worker restarted.
+  const readList = deps.readReleaseFile || readReleaseFile;
+  const watchDir = deps.watch || watch;
+  let releaseCache = null, botNames = null;
+  const stopWatch = () => { try { state.releaseWatch?.watcher.close(); } catch {} clearTimeout(state.releaseWatch?.timer); state.releaseWatch = null; };
+  const startWatch = path => {
+    if (state.releaseWatch?.path === path) return;
+    stopWatch();
+    try {
+      const entry = { path, timer: null, watcher: null };
+      entry.watcher = watchDir(dirname(path), (_, file) => {
+        if (file && String(file) !== basename(path)) return;
+        clearTimeout(entry.timer);
+        entry.timer = setTimeout(() => { try { orca.panels.post('releases.changed', {}); } catch {} }, 150);
+      });
+      entry.watcher.on?.('error', () => { if (state.releaseWatch === entry) stopWatch(); });
+      entry.watcher.unref?.(); // never the reason the worker stays up
+      state.releaseWatch = entry;
+    } catch { /* the panel's own re-reads still pick changes up */ }
+  };
+  const botName = async id => {
+    const t = now();
+    if (!botNames || t - botNames.at > 600000) {
+      try { const { bots = [] } = await cli(['bot', 'list']); botNames = { at: t, map: Object.fromEntries(bots.map(b => [b.id, b.name])) }; }
+      catch { botNames = { at: t, map: {} }; }
+    }
+    return botNames.map[id] || null;
+  };
+  orca.panels.handle('releases.read', async raw => {
+    const s = await settings();
+    const input = typeof s.releaseFile === 'string' ? s.releaseFile.trim() : '';
+    const where = resolveListPath(input);
+    if (!where.ok) { stopWatch(); releaseCache = null; return { ok: false, reason: where.reason, input }; }
+    startWatch(where.path);
+    const file = await readList(where.path);
+    if (!file.ok) { releaseCache = null; return { ok: false, reason: file.reason, detail: file.detail || '', input }; }
+    const stamp = `${where.path}|${file.mtimeMs}|${file.size}`;
+    if (releaseCache?.stamp === stamp && !obj(raw).force) return { ...releaseCache.value, now: now() };
+    let projects = [];
+    try { projects = (await call('project.list')).projects.filter(p => !p.hidden); } catch { /* letter tiles only */ }
+    const data = normalizeReleases(file.raw, { projects });
+    let bot = null;
+    const botId = await (deps.botIdOf || botIdOf)(where.path).catch(() => null);
+    if (botId) bot = { id: botId, name: await botName(botId) };
+    const value = { ok: true, ...data, bot, file: fileName(where.path), input };
+    releaseCache = { stamp, value };
+    return { ...value, now: now() };
+  });
+
   // Mark done / restore: only the plugin's storage changes; no file is touched, no chat closed.
   const markDone = async raw => {
     const id = hideKey(raw);
@@ -240,4 +294,6 @@ function activateWith(orca, deps) {
 
 export function deactivate() {
   state?.sessionCache?.clear();
+  try { state?.releaseWatch?.watcher.close(); } catch {}
+  clearTimeout(state?.releaseWatch?.timer);
 }

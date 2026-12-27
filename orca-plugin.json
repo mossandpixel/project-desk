@@ -2,8 +2,8 @@
   "manifestVersion": 2,
   "id": "project-desk",
   "name": "Project Desk · 项目台",
-  "version": "0.1.0",
-  "description": "Every project and every Orca bot at a glance: what needs you, what is in progress and what just got done, with plan, report and review files one click away. 一眼看清每个项目和每个机器人：哪些等你、哪些在做、最近做完了什么，方案、报告、验收文件一点就开。",
+  "version": "0.2.0",
+  "description": "Every project and every Orca bot at a glance: what needs you, what is in progress and what just got done, with plan, report and review files one click away, and an optional Releases tab for what is live and what is waiting to go out. 一眼看清每个项目和每个机器人：哪些等你、哪些在做、最近做完了什么，方案、报告、验收文件一点就开；可选的「发布」页签显示线上版本和等着上线的。",
   "license": "MIT",
   "author": {
     "name": "mossandpixel"
@@ -31,6 +31,12 @@
       "path": "assets/screenshots/preview.png",
       "alt": "A task report opened in a preview beside the project cards",
       "caption": "File preview",
+      "theme": "light"
+    },
+    {
+      "path": "assets/screenshots/releases.png",
+      "alt": "Releases tab: a release waiting on you, the live version of each project, what is getting ready and recent releases by day",
+      "caption": "Releases",
       "theme": "light"
     }
   ],
@@ -160,6 +166,20 @@
         "default": "03-review*.md, review*.md",
         "maxLength": 200,
         "description": "The last conclusion line (结论： / Verdict:) decides; a 最终结论 / Final verdict line wins. Wording it cannot read for sure shows as “has a review”. 以最后一条结论为准（有「最终结论」时以它为准）；看不准的写法显示为「有验收记录」。"
+      },
+      {
+        "key": "releaseFile",
+        "title": "Release list file · 发布清单文件",
+        "type": "string",
+        "default": "",
+        "maxLength": 1000,
+        "description": "Empty by default. The full path of a JSON release list, for the Releases tab; ~ means your home folder. Only this one file is read, never written. 默认为空。给「发布」页签用的 JSON 发布清单的完整路径，~ 代表你的个人文件夹。只读这一个文件，不会写。"
+      },
+      {
+        "key": "showReleasesTab",
+        "title": "Show Releases tab · 显示发布页签",
+        "type": "boolean",
+        "default": true
       },
       {
         "key": "staleDays",

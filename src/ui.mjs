@@ -15,8 +15,10 @@ const PATHS = {
   review: 'M8 12l3 3 5-6M4 4h16v16H4z',
   go: 'M9 6l6 6-6 6',
   chat: 'M4 5h16v11H9l-5 4z',
-  eye: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 9a3 3 0 100 6 3 3 0 000-6z'
+  eye: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 9a3 3 0 100 6 3 3 0 000-6z',
+  ext: 'M15 3h6v6M10 14L21 3M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6'
 };
+const FORMAT_URL = { zh: 'https://github.com/mossandpixel/project-desk/blob/main/README.zh-CN.md#发布清单可选', en: 'https://github.com/mossandpixel/project-desk#release-list-optional' };
 
 export async function startDesk(orca, document) {
   const window = document.defaultView;
@@ -50,14 +52,18 @@ export async function startDesk(orca, document) {
   let lang = pickLang(settings.language, orca.locale);
   let T = STRINGS[lang];
   let view = 'projects';
-  try { const { value } = await orca.host.call('storage.get', { key: 'view' }); if (value === 'bots') view = 'bots'; } catch {}
+  try { const { value } = await orca.host.call('storage.get', { key: 'view' }); if (value === 'bots' || value === 'releases') view = value; } catch {}
   let projects = null, projectsError = null, bots = null, avatars = { projects: {}, bots: {} };
   let showEnded = false, tipDismissed = false, quietOpen = false, idleOpen = false;
   try { const { value } = await orca.host.call('storage.get', { key: 'taskTipDismissed' }); tipDismissed = value === true; } catch {}
   const expanded = new Set(), opened = new Set(), expandedBots = new Set();
   let lastLoaded = null, loadingProjects = false, loadingBots = false;
+  let releases = null, loadingReleases = false, showAllReleases = false, draftPath = null;
+  const expandedRel = new Set();
+  const relShown = () => settings.showReleasesTab !== false;
+  if (view === 'releases' && !relShown()) view = 'projects';
 
-  document.body.insertAdjacentHTML('afterbegin', '<header><h1 id="h1"></h1><span id="updated" class="updated"></span></header><nav class="tabs" role="tablist"><button id="t-projects" role="tab" type="button"></button><button id="t-bots" role="tab" type="button"></button></nav><div id="root"></div>');
+  document.body.insertAdjacentHTML('afterbegin', '<header><h1 id="h1"></h1><span id="updated" class="updated"></span></header><nav class="tabs" role="tablist"><button id="t-projects" role="tab" type="button"></button><button id="t-bots" role="tab" type="button"></button><button id="t-releases" role="tab" type="button"></button></nav><div id="root"></div>');
   const root = $('root');
   const toast = text => { const t = el('div', 'toast', text); t.setAttribute('role', 'status'); document.body.append(t); setTimeout(() => t.remove(), 4000); };
 
@@ -77,7 +83,20 @@ export async function startDesk(orca, document) {
   const loadAvatars = async () => {
     try { avatars = (await orca.plugin.request('avatars.read', {}, { timeoutMs: 60000 })) || avatars; render(); } catch {}
   };
-  const refreshAll = force => Promise.all([loadProjects(force), loadBots(force)]);
+  // Redraws only when the list or its problem changed, so the re-reads every few seconds do not
+  // collapse rows or clear what is being typed.
+  const sameList = (a, b) => { if (!a || !b) return false; const { now: _a, ...x } = a, { now: _b, ...y } = b; return JSON.stringify(x) === JSON.stringify(y); };
+  const loadReleases = async (force = false) => {
+    loadingReleases = true;
+    let next;
+    try { next = await orca.plugin.request('releases.read', { force }, { timeoutMs: 30000 }); }
+    catch (error) { next = { ok: false, reason: 'unreadable', detail: error?.message || String(error), input: settings.releaseFile || '' }; }
+    loadingReleases = false;
+    const changed = force || !sameList(releases, next);
+    releases = next;
+    if (changed) render();
+  };
+  const refreshAll = force => Promise.all([loadProjects(force), loadBots(force), relShown() ? loadReleases(force) : null]);
 
   // ---------- pictures ----------
   const displayName = name => (name === '~' ? T.personalFolder : name);
@@ -508,6 +527,259 @@ export async function startDesk(orca, document) {
     return d;
   }
 
+  // ---------- releases page ----------
+  const dayStartOf = ms => { const d = new Date(ms); d.setHours(0, 0, 0, 0); return d.getTime(); };
+  const dayDiff = (ms, now) => Math.round((dayStartOf(now) - dayStartOf(ms)) / 86400000);
+  /** "今天 02:21", "昨天", "5 天前", "12-19"; text that does not start with a date is shown as written. */
+  function relWhen(ms, hasTime, raw) {
+    const R = T.rel;
+    if (ms == null) return raw || '—';
+    const n = dayDiff(ms, releases.now), t = hasTime ? ` ${hm(ms)}` : '';
+    if (n === 0) return R.today + t;
+    if (n === 1) return R.yesterday + t;
+    if (n > 1 && n < 7) return R.daysAgo(n);
+    return md(ms);
+  }
+  const ver = (v, like) => el('span', v ? (like ? 'ver' : 'ver text') : 'ver text', v || '—');
+  const checkChip = check => {
+    if (check === 'ok') { const c = el('span', 'ok-chip'); c.append(el('span', 'tick', '✓'), el('span', '', T.rel.checked)); return c; }
+    if (check === 'fail') { const c = el('span', 'bad-chip'); c.append(el('span', 'tick bad', '!'), el('span', '', T.rel.problem)); return c; }
+    const c = el('span', 'no-chip'); c.append(el('span', 'ring0'), el('span', '', T.rel.unchecked)); return c;
+  };
+  const relProject = name => releases.projects?.[name] || null;
+  const relAvatar = (name, size) => { const m = relProject(name); return projectAvatar(m ? { id: m.id, name: m.name } : { id: '', name: name || '?' }, size); };
+  const relAccent = name => { const m = relProject(name); return tileColor(m?.name || name, m ? avatars.projects?.[m.id]?.color : null); };
+  const dlRows = rows => {
+    const box = el('div', 'rel-dl');
+    for (const [k, v] of rows) {
+      if (v === null || v === undefined || v === '') continue;
+      const r = el('div', 'dl'); r.append(el('span', '', k));
+      const c = el('span'); if (typeof v === 'string') c.textContent = v; else c.append(v);
+      r.append(c); box.append(r);
+    }
+    return box;
+  };
+  async function openUrl(btn, url) {
+    if (!/^https?:\/\//i.test(url || '')) return;
+    btn.disabled = true;
+    try {
+      const r = orca.shell?.openExternal ? await orca.shell.openExternal(url) : await orca.host.call('shell.openExternal', { url });
+      if (r && r.opened === false && r.reason !== 'cancelled') toast(T.openFailed(r.reason || '—'));
+    } catch (error) { toast(T.openFailed(error?.message || error)); }
+    finally { btn.disabled = false; }
+  }
+  const linkButton = (label, url) => button('btn', label, b => openUrl(b, url), 'ext');
+  const detailBox = (rows, actions = []) => {
+    const d = el('div', 'detail'); d.addEventListener('click', event => event.stopPropagation());
+    d.append(dlRows(rows));
+    if (actions.length) { const f = el('div', 'detail-foot'); f.append(...actions); d.append(f); }
+    return d;
+  };
+
+  function renderReleases() {
+    if (!releases) { root.append(el('p', 'loading', T.loading)); return; }
+    if (!releases.ok) { root.append(releases.reason === 'not_set' ? releaseSetup() : releaseError(releases)); return; }
+    const R = T.rel, D = R.d, data = releases;
+    const you = data.pending.filter(p => p.needsYou), prep = data.pending.filter(p => !p.needsYou);
+    const nx = data.next;
+    const nextRest = nx ? [nx.hasTime ? hm(nx.ms) : '', nx.rest.replace(/^[（(]([^）)]*)[）)]\s*/, '$1 ')].filter(Boolean).join(' ').trim() : '';
+    root.append(stats([
+      [you.length, R.stats[0], 'you', [...new Set(you.map(p => p.project).filter(Boolean))].join(lang === 'zh' ? '、' : ', ')],
+      [prep.length, R.stats[1], '', R.prepSub],
+      [nx?.ms ? md(nx.ms) : '—', R.stats[2], '', nx ? (nx.ms ? nextRest : nx.text) : R.noNext]
+    ]));
+    if (!data.sites.length && !data.pending.length && !data.releases.length) { root.append(el('p', 'notice', R.noneYet)); return; }
+
+    // 等你处理
+    if (you.length) {
+      const box = el('section', 'attn');
+      const head = el('div', 'attn-head'); head.append(ico('you'), el('span', '', R.youBox(you.length))); box.append(head);
+      for (const p of you) {
+        const key = `you:${p.project}|${p.title}`, open = expandedRel.has(key);
+        const it = el('div', 'attn-item rel' + (open ? ' open' : ''));
+        const who = el('div');
+        const line = el('div', 'attn-who'); line.append(el('strong', '', p.title || p.statusText || '—')); who.append(line);
+        who.append(el('div', 'attn-meta', [p.project, p.statusText || R.st[p.status] || R.st.other].filter(Boolean).join(' · ')));
+        const sub = [p.ref, p.addedMs != null ? R.addedAt(relWhen(p.addedMs, false)) : p.added].filter(Boolean).join(' · ');
+        if (sub) who.append(el('div', 'attn-sub', sub));
+        let act;
+        if (data.bot) { act = button('btn you', R.ask(data.bot.name), b => openChat(b, data.bot.id, null)); act.prepend(botAvatar({ id: data.bot.id, name: data.bot.name || '' }, 'xs')); }
+        else if (p.link) act = linkButton(R.openLink, p.link);
+        else act = el('span');
+        it.append(relAvatar(p.project, 'sm'), who, act);
+        clickable(it, () => toggle(expandedRel, key));
+        if (open) {
+          const d = detailBox([[D.from, p.from], [D.ref, p.ref], [D.added, p.added]], p.link && data.bot ? [linkButton(R.openLink, p.link)] : []);
+          d.className = 'attn-detail'; it.append(d);
+        }
+        box.append(it);
+      }
+      root.append(box);
+    }
+
+    // 各项目线上
+    if (data.sites.length) {
+      root.append(secTitle(R.sites(data.sites.length)));
+      const grid = el('div', 'sites');
+      for (const s of data.sites) {
+        const key = `site:${s.project}`, open = expandedRel.has(key);
+        const c = el('article', 'site' + (s.offline ? ' is-off' : '') + (open ? ' open' : ''));
+        c.style.setProperty('--accent', relAccent(s.project));
+        const top = el('div', 'site-top');
+        const mid = el('div', 'site-mid');
+        const nm = el('div', 'site-name'); nm.append(el('strong', '', s.project || '—'), s.offline ? el('span', 'ver off', s.liveVersion) : ver(s.liveVersion, s.versionLike)); mid.append(nm);
+        const meta = el('div', 'site-meta');
+        const t = relWhen(s.liveAtMs, s.hasTime, s.liveAt);
+        if (s.liveAt) meta.append(el('span', '', s.offline ? R.offAt(t) : R.liveAt(t)));
+        if (!s.offline && s.lastCheck) meta.append(checkChip(s.lastCheck));
+        if (meta.childNodes.length) mid.append(meta);
+        const side = el('div', 'site-side');
+        const ny = you.filter(p => p.project === s.project).length, np = prep.filter(p => p.project === s.project).length;
+        if (ny) side.append(el('span', 'pill you', R.youPill(ny)));
+        if (np) side.append(el('span', 'pill', R.prepPill(np)));
+        if (s.ahead) side.append(el('span', 'pill ahead', R.ahead));
+        top.append(relAvatar(s.project, 'md'), mid, side);
+        c.append(top);
+        clickable(top, () => toggle(expandedRel, key));
+        if (open) {
+          let host = '';
+          try { host = s.url ? new URL(s.url).host.replace(/^www\./, '') : ''; } catch {}
+          const gh = s.githubVersion ? (s.ahead ? R.notLive(s.githubVersion) : s.githubVersion === s.liveVersion ? R.sameGh(s.githubVersion) : s.githubVersion) : '';
+          c.append(detailBox([[D.url, host], [D.live, s.liveAtRest ? s.liveAt : ''], [D.gh, gh], [D.how, s.note]], s.url ? [linkButton(R.openSite, s.url)] : []));
+        }
+        grid.append(c);
+      }
+      root.append(grid);
+    }
+
+    const two = el('div', 'two'), colA = el('div', 'two-col'), colB = el('div', 'two-col');
+    two.append(colA, colB); root.append(two);
+
+    // 准备中
+    if (prep.length) {
+      colA.append(secTitle(R.prep(prep.length)));
+      const lc = el('div', 'list-card');
+      for (const p of prep) {
+        const key = `prep:${p.project}|${p.title}`, open = expandedRel.has(key);
+        const r = el('div', 'row prow' + (open ? ' open' : ''));
+        const mid = el('div');
+        mid.append(el('div', 'row-name', p.title || '—'));
+        const m = el('div', 'row-meta');
+        const st = p.status === 'ready' ? 'done' : 'waiting';
+        const c = el('span', `chip s-${st}`); c.append(ico(st), el('span', `st-text s-${st}`, R.st[p.status] || R.st.other));
+        m.append(c); if (p.project) m.append(el('span', '', p.project)); mid.append(m);
+        if (p.statusText) mid.append(el('div', 'row-meta', p.statusText));
+        r.append(relAvatar(p.project, 'sm'), mid, el('span', 'when', p.addedMs != null ? relWhen(p.addedMs, false) : p.added));
+        clickable(r, () => toggle(expandedRel, key));
+        lc.append(r);
+        if (open) lc.append(detailBox([[D.from, p.from], [D.ref, p.ref], [D.added, p.added]], p.link ? [linkButton(R.openLink, p.link)] : []));
+      }
+      colA.append(lc);
+    }
+
+    // 最近上线
+    const target = prep.length ? colB : colA;
+    const month = (() => { const d = new Date(data.now); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; })();
+    const monthCount = data.releases.filter(r => { if (r.atMs == null) return false; const d = new Date(r.atMs); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}` === month; }).length;
+    const aside = el('div', 'aside'); aside.append(el('span', '', R.monthCount(monthCount)));
+    target.append(secTitle(R.recent, aside));
+    if (!data.releases.length) { target.append(el('p', 'notice', R.noReleases)); return; }
+    const tl = el('div', 'tl');
+    const SHOW = 6, rows = showAllReleases ? data.releases : data.releases.slice(0, SHOW);
+    let lastDay = null;
+    rows.forEach((r, i) => {
+      const day = r.atMs != null ? dayStartOf(r.atMs) : `raw:${r.at}`;
+      if (day !== lastDay) {
+        lastDay = day;
+        let label = r.at || '—';
+        if (r.atMs != null) { const n = dayDiff(r.atMs, data.now); label = R.dayHead(n === 0 ? R.today : n === 1 ? R.yesterday : '', md(r.atMs)); }
+        tl.append(el('div', 'tl-day', label));
+      }
+      const key = `rel:${r.at}|${r.project}|${r.version}|${i}`, open = expandedRel.has(key);
+      const row = el('div', 'rrow' + (open ? ' open' : ''));
+      const mid = el('div', 'r-mid');
+      const h = el('div', 'r-head'); h.append(el('b', '', r.project || '—')); if (r.version) h.append(ver(r.version, r.versionLike)); mid.append(h);
+      if (!open) {
+        const w = el('div', 'r-what', r.items[0] || r.checkText || '—');
+        if (r.items.length > 1) w.append(el('em', '', R.moreItems(r.items.length - 1)));
+        mid.append(w);
+      }
+      const side = el('div', 'r-side');
+      if (r.hasTime) side.append(el('time', '', hm(r.atMs)));
+      side.append(checkChip(r.check));
+      row.append(relAvatar(r.project, 'xs'), mid, side);
+      clickable(row, () => toggle(expandedRel, key));
+      tl.append(row);
+      if (open) {
+        const ul = el('ul', 'r-items'); for (const t of r.items) ul.append(el('li', '', t));
+        tl.append(detailBox([[D.items, r.items.length ? ul : ''], [D.by, r.by], [D.files, r.files ? R.filesN(r.files) : ''], [D.check, r.checkText]], r.link ? [linkButton(R.openPage, r.link)] : []));
+      }
+    });
+    if (data.releases.length > SHOW) {
+      const more = el('button', 'more', showAllReleases ? T.showLess : R.showEarlier(data.releases.length - SHOW)); more.type = 'button';
+      more.addEventListener('click', () => { showAllReleases = !showAllReleases; render(); });
+      tl.append(more);
+    }
+    target.append(tl);
+  }
+
+  function releaseForm(value) {
+    const R = T.rel;
+    const f = el('div', 'setup-form');
+    const input = el('input'); input.type = 'text'; input.placeholder = R.setupPh; input.value = draftPath ?? value ?? ''; input.setAttribute('aria-label', R.setupPh); input.spellcheck = false;
+    input.addEventListener('input', () => { draftPath = input.value; });
+    const use = button('btn primary', R.use, async b => {
+      const v = input.value.trim(); if (!v) { input.focus(); return; }
+      b.disabled = true; b.textContent = R.saving;
+      try { await orca.host.call('settings.set', { key: 'releaseFile', value: v }); settings = (await orca.host.call('settings.get')).settings || settings; draftPath = null; }
+      catch (error) { toast(T.openFailed(error?.message || error)); }
+      await loadReleases(true);
+    });
+    input.addEventListener('keydown', event => { if (event.key === 'Enter') use.click(); });
+    f.append(input, use);
+    return f;
+  }
+
+  function releaseSetup() {
+    const R = T.rel;
+    const s = el('div', 'setup');
+    s.insertAdjacentHTML('afterbegin', '<svg class="empty-art" viewBox="0 0 160 110" aria-hidden="true"><rect x="30" y="22" width="100" height="78" rx="12" class="ea-back"/><rect x="40" y="32" width="80" height="62" rx="9" class="ea-front"/><rect x="52" y="46" width="10" height="10" rx="3" class="ea-line"/><rect x="68" y="47.5" width="40" height="7" rx="3.5" class="ea-line"/><rect x="52" y="64" width="10" height="10" rx="3" class="ea-line soft"/><rect x="68" y="65.5" width="28" height="7" rx="3.5" class="ea-line soft"/><circle cx="128" cy="20" r="5" class="ea-dot"/><path d="M26 18l3 6 6 3-6 3-3 6-3-6-6-3 6-3z" class="ea-spark"/></svg>');
+    s.append(el('h2', '', R.setupH), el('p', '', R.setupP), releaseForm(settings.releaseFile), el('div', 'setup-hint', R.setupHint));
+    const w = el('div', 'setup-sec'); w.append(el('h3', '', R.willH));
+    const ul = el('ul', 'will');
+    const marks = [['!', 'you'], ['#', 'primary'], ['✓', 'done']];
+    R.will.forEach(([a, b], i) => { const li = el('li'); const dot = el('span', `dot dot-${marks[i][1]}`, marks[i][0]); const t = el('span'); t.append(el('b', '', a), document.createTextNode(T.sep + b)); li.append(dot, t); ul.append(li); });
+    w.append(ul); s.append(w);
+    const fm = el('div', 'setup-sec'); fm.append(el('h3', '', R.fmtH));
+    fm.append(el('pre', 'fmt', '{\n  "sites": [{ "project", "url",\n      "liveVersion", "liveAt", "note" }],\n  "pending": [{ "project", "title",\n      "status": "ask | ready | wip",\n      "statusText" }],\n  "releases": [{ "at", "project",\n      "version", "items": [], "check": "ok" }],\n  "nextRoundup": "2027-03-20 10:00 …"\n}'));
+    s.append(fm);
+    const foot = el('div', 'setup-foot');
+    foot.append(button('ghost-btn', R.hideTab, hideReleasesTab), button('ghost-btn', R.fmtLink, b => openUrl(b, FORMAT_URL[lang]), 'ext'));
+    s.append(foot);
+    return s;
+  }
+
+  function releaseError(r) {
+    const R = T.rel;
+    const n = el('div', 'notice rel-error');
+    n.append(el('strong', '', R.errH));
+    n.append(el('div', 'rel-reason', R.err[r.reason] || r.reason || '—'));
+    if (r.input) n.append(el('div', 'rel-path', r.input));
+    if (r.detail && r.reason === 'not_json') n.append(el('div', 'rel-path', r.detail));
+    n.append(el('div', '', R.errHelp));
+    n.append(releaseForm(r.input));
+    const foot = el('div', 'setup-foot');
+    foot.append(button('ghost-btn', R.hideTab, hideReleasesTab), button('btn', R.retry, () => loadReleases(true)));
+    n.append(foot);
+    return n;
+  }
+
+  async function hideReleasesTab() {
+    try { await orca.host.call('settings.set', { key: 'showReleasesTab', value: false }); settings = { ...settings, showReleasesTab: false }; toast(T.rel.hidden); }
+    catch (error) { toast(T.openFailed(error?.message || error)); }
+    selectView('projects');
+  }
+
   function notice(title, text) {
     const n = el('div', 'notice'); n.append(el('strong', '', title));
     for (const lineText of String(text || '').split('\n').filter(Boolean)) n.append(el('div', '', lineText));
@@ -529,20 +801,24 @@ export async function startDesk(orca, document) {
     document.body.classList.toggle('wide', window.innerWidth >= 760);
     document.body.classList.toggle('narrow', window.innerWidth < 360);
     $('h1').textContent = T.title;
-    $('updated').textContent = lastLoaded ? T.updated(hm(lastLoaded)) : '';
-    const tp = $('t-projects'), tb = $('t-bots');
-    tp.textContent = T.tabP; tb.textContent = T.tabB;
-    tp.classList.toggle('on', view === 'projects'); tb.classList.toggle('on', view === 'bots');
-    tp.setAttribute('aria-selected', String(view === 'projects')); tb.setAttribute('aria-selected', String(view === 'bots'));
+    if (view === 'releases' && !relShown()) view = 'projects';
+    $('updated').textContent = view === 'releases' && releases?.ok && releases.updatedMs ? T.rel.updated(`${md(releases.updatedMs)} ${hm(releases.updatedMs)}`) : lastLoaded ? T.updated(hm(lastLoaded)) : '';
+    const tp = $('t-projects'), tb = $('t-bots'), tr = $('t-releases');
+    tp.textContent = T.tabP; tb.textContent = T.tabB; tr.textContent = T.tabR;
+    tr.hidden = !relShown();
+    for (const [b, v] of [[tp, 'projects'], [tb, 'bots'], [tr, 'releases']]) { b.classList.toggle('on', view === v); b.setAttribute('aria-selected', String(view === v)); }
     if (bots?.ok && bots.totals.questions) tb.append(el('span', 'tab-badge', `! ${bots.totals.questions}`));
+    const relYou = releases?.ok ? releases.pending.filter(p => p.needsYou).length : 0;
+    if (relYou) tr.append(el('span', 'tab-badge', `! ${relYou}`));
     const y = window.scrollY;
     root.replaceChildren();
-    if (view === 'bots') renderBots(); else renderProjects();
+    if (view === 'bots') renderBots(); else if (view === 'releases') renderReleases(); else renderProjects();
     window.scrollTo(0, y);
   }
   async function selectView(next) { view = next; render(); try { await orca.host.call('storage.set', { key: 'view', value: view }); } catch {} }
   $('t-projects').addEventListener('click', () => selectView('projects'));
   $('t-bots').addEventListener('click', () => selectView('bots'));
+  $('t-releases').addEventListener('click', () => { selectView('releases'); if (!loadingReleases) loadReleases(); });
   let resizeTimer;
   window.addEventListener('resize', () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(render, 120); });
   let changeTimer;
@@ -552,8 +828,12 @@ export async function startDesk(orca, document) {
     try { settings = (await orca.host.call('settings.get')).settings || {}; } catch {}
     lang = pickLang(settings.language, orca.locale); T = STRINGS[lang];
     loadProjects();
+    if (relShown()) loadReleases(); else { releases = null; render(); }
   });
-  setInterval(() => { if (!loadingProjects) loadProjects(); if (!loadingBots) loadBots(); }, 60000);
+  try { orca.plugin.on?.('releases.changed', () => { if (relShown()) loadReleases(); }); } catch {}
+  setInterval(() => { if (!loadingProjects) loadProjects(); if (!loadingBots) loadBots(); if (relShown() && view !== 'releases' && !loadingReleases) loadReleases(); }, 60000);
+  // While the tab is open it also asks every 10 s: the worker may have restarted and lost its watch.
+  setInterval(() => { if (view === 'releases' && relShown() && !loadingReleases) loadReleases(); }, 10000);
   render();
   loadAvatars();
   await refreshAll(false);

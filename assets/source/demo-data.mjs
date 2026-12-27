@@ -1,5 +1,6 @@
 // Invented data for the README pictures. No real project, bot, person or path.
 import { buildBots, buildProjects } from '../../src/data.mjs';
+import { normalizeReleases } from '../../src/release-list.mjs';
 
 const DAY = 86400000, H = 3600000, M = 60000;
 export const NOW = new Date(2027, 2, 18, 15, 40).getTime();
@@ -83,3 +84,28 @@ export const previewFile = { ok: true, name: '02-report.md', kind: 'markdown', t
   '## Checks', '| Check | Result |', '| --- | --- |', '| Checkout works with a saved card | ✅ |', '| Guest checkout keeps the cart | ✅ |', '| Mobile layout at 375 px | ✅ |', '',
   '## Left for review', '- Wording on the coupon field.', '- Whether to show delivery dates before payment.'
 ].join('\n') };
+
+// The Releases tab, read from an invented release list.
+const releaseList = {
+  updated: '2027-03-18 15:20', nextRoundup: '2027-03-23 10:00 Tuesday release window',
+  sites: [
+    { project: 'Northwind Store', url: 'https://example.com', liveVersion: 'v2.3.1', liveAt: '2027-03-18 11:05', githubVersion: 'v2.4.0-rc.1', note: 'Released by Release Captain on Tuesday and Thursday mornings after QA passes.' },
+    { project: 'Lumen Mobile', url: 'https://example.org', liveVersion: '1.8.0 (204)', liveAt: '2027-03-12 09:30', note: 'App Store review, then a phased rollout.' },
+    { project: 'Atlas Docs', url: 'https://example.net', liveVersion: 'a41c9e2', liveAt: '2027-03-17 18:40', githubVersion: 'a41c9e2', note: 'Deploys when main changes.' }
+  ],
+  pending: [
+    { project: 'Northwind Store', title: 'Gift cards at checkout', from: 'Checkout workspace, then QA', status: 'ask', statusText: 'QA passed; waiting for you to pick a release day', ref: 'PR #212', added: '2027-03-17' },
+    { project: 'Lumen Mobile', title: 'Push alerts for price drops', from: 'Mobile workspace', status: 'ready', statusText: 'In App Store review', ref: 'build 205', added: '2027-03-16' },
+    { project: 'Atlas Docs', title: 'API quick-start guide', from: 'Docs Writer', status: 'wip', statusText: 'Waiting for API screenshots', added: '2027-03-15' }
+  ],
+  releases: [
+    { at: '2027-03-18 11:05', project: 'Northwind Store', version: 'v2.3.1', items: ['Fix: tax shown twice on the order summary', 'Faster product images on slow phones'], by: 'Release Captain', check: 'ok', checkText: 'Checked checkout, cart and three product pages', link: 'https://example.com' },
+    { at: '2027-03-17 18:40', project: 'Atlas Docs', version: 'a41c9e2', items: ['New page: webhooks', 'Search now finds code samples'], by: 'Docs Writer', check: 'ok', checkText: 'Checked after deploy', link: 'https://example.net' },
+    { at: '2027-03-15 10:00', project: 'Northwind Store', version: 'v2.3.0', items: ['Shipping rates by region', 'Saved addresses', 'Order emails in Spanish'], by: 'Release Captain', files: 58, check: 'none' },
+    { at: '2027-03-12 09:30', project: 'Lumen Mobile', version: '1.8.0 (204)', items: ['Dark mode for the settings screens'], by: 'You', check: 'ok', checkText: 'Crash-free 99.8% after 24 h' },
+    { at: '2027-03-10 16:12', project: 'Atlas Docs', version: '7be0d14', items: ['Typo fixes'], by: 'Docs Writer', check: 'none' },
+    { at: '2027-03-05 11:00', project: 'Northwind Store', version: 'v2.2.4', items: ['Wishlist sharing'], by: 'Release Captain', check: 'ok' },
+    { at: '2027-02-26 15:30', project: 'Lumen Mobile', version: '1.7.2 (198)', items: ['Login fix for older phones'], by: 'You', check: 'ok' }
+  ]
+};
+export const releasesData = { ok: true, ...normalizeReleases(releaseList, { projects }), bot: { id: 'b-release', name: 'Release Captain' }, file: 'release-list.json', input: '~/releases/release-list.json', now: NOW };

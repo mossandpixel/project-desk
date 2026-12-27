@@ -53,6 +53,30 @@ export const STRINGS = {
     openPlan: '在 Orca 里打开方案', agentWaits: '有 agent 在等你批准或回答', botAsks: '在问你', idleBots: n => `另外 ${n} 个机器人空闲`, weekN: n => `本周 ${n} 件`,
     lastSaid: '在做', noneDoing: '没有进行中的事项',
     tipTitle: '想按任务看，并直接打开方案、报告、验收文件？', tipBody: '打开后会只读每个项目里的这些文件夹（可以改）：', tipOn: '打开', tipOff: '不再提示', tipSaving: '正在打开…',
+    tabR: '发布',
+    rel: {
+      stats: ['等你处理', '准备中', '下次计划'], prepSub: '在等别人或还在做', noNext: '清单里没写',
+      updated: t => `清单更新于 ${t}`, youBox: n => `等你处理 · ${n}`, ask: n => n ? `问${n}` : '打开对话', addedAt: t => `${t} 加入`,
+      sites: n => `各项目线上 · ${n}`, liveAt: t => `${t} 上线`, offAt: t => `${t}下架`,
+      checked: '已核对', unchecked: '未核对', problem: '有问题', youPill: n => `等你 ${n}`, prepPill: n => `准备中 ${n}`, ahead: '新版本还没上线',
+      prep: n => `准备中 · ${n}`, recent: '最近上线', monthCount: n => `本月 ${n} 次`, moreItems: n => `另 ${n} 项`, showEarlier: n => `显示更早的 ${n} 次`,
+      d: { url: '网址', how: '说明', gh: 'GitHub', from: '来自', ref: '依据', added: '加入', status: '状态', by: '谁发的', files: '文件', check: '核对', items: '内容', live: '上线' },
+      sameGh: v => `${v}（和线上一致）`, notLive: v => `${v}（还没上线）`, openSite: '打开网站', openPage: '打开页面', openLink: '打开链接', filesN: n => `${n} 个`,
+      st: { ready: '可以上', wip: '在做', ask: '要你看', other: '待上线' },
+      today: '今天', yesterday: '昨天', daysAgo: n => `${n} 天前`, dayHead: (w, d) => w ? `${w} · ${d}` : d,
+      noneYet: '清单里还没有内容。', noSites: '清单里没有写线上版本。', noReleases: '还没有上线记录。',
+      setupH: '还没有接上发布清单',
+      setupP: '这一页显示一个发布清单文件里的内容：每个项目线上是哪个版本、哪些在等着上线、最近上过什么。插件只读这个文件，不会发布任何东西。',
+      setupPh: '发布清单文件的位置，例如 ~/releases/release-list.json', use: '使用', saving: '正在读取…',
+      setupHint: '也可以在「设置 › 插件 › Project Desk › 发布清单文件」里填。文件有改动时这一页会自己刷新。',
+      willH: '接上以后能看到', will: [['等你处理的', '排在最上面；清单放在某个机器人的文件夹里时，旁边能直接打开它的对话'], ['每个项目线上的版本', '什么时候上的、上线后核对过没有'], ['最近上线', '按天排，点开看这次上了哪些内容']],
+      fmtH: '文件长这样（JSON，三个列表都可以空着）', hideTab: '关掉这一页', hidden: '已关掉。想再打开：设置 › 插件 › Project Desk › 显示发布页签', fmtLink: '完整格式说明',
+      err: {
+        not_absolute: '路径要从 / 或 ~ 开头', not_file: '这个位置不是文件', missing: '找不到这个文件', too_large: '文件太大了（超过 2 MB）',
+        not_json: '文件内容不是 JSON，读不出来', unreadable: '没能读取这个文件'
+      },
+      errH: '发布清单读不出来', errHelp: '项目页和机器人页不受影响。改好文件或路径后，这一页会自己刷新。', change: '换一个文件', retry: '重新读取'
+    },
     openInOrca: '在 Orca 里打开', close: '关闭', previewTruncated: '文件太大，只显示了前 1 MB', previewFailed: r => `读不到这个文件：${r}`,
   },
   en: {
@@ -109,6 +133,30 @@ export const STRINGS = {
     openPlan: 'Open the plan in Orca', agentWaits: 'An agent waits for your approval or answer', botAsks: 'asks you', idleBots: n => `${n} more bots are idle`, weekN: n => `${n} this week`,
     lastSaid: 'Doing', noneDoing: 'No open items',
     tipTitle: 'See work by task, and open plans, reports and reviews right here?', tipBody: 'When on, it reads only these folders in each project (you can edit them):', tipOn: 'Turn on', tipOff: 'Don’t show again', tipSaving: 'Turning on…',
+    tabR: 'Releases',
+    rel: {
+      stats: ['need you', 'getting ready', 'next planned'], prepSub: 'waiting on others or in progress', noNext: 'not in the list',
+      updated: t => `List updated ${t}`, youBox: n => `Needs you · ${n}`, ask: n => n ? `Ask ${n}` : 'Open chat', addedAt: t => `added ${t}`,
+      sites: n => `Live now · ${n}`, liveAt: t => `Live ${t}`, offAt: t => `Taken down ${t}`,
+      checked: 'Checked', unchecked: 'Not checked', problem: 'Problem', youPill: n => `${n} need${n === 1 ? 's' : ''} you`, prepPill: n => `${n} getting ready`, ahead: 'Update not live yet',
+      prep: n => `Getting ready · ${n}`, recent: 'Recently released', monthCount: n => `${n} this month`, moreItems: n => `+${n} more`, showEarlier: n => `Show ${n} earlier`,
+      d: { url: 'Site', how: 'Notes', gh: 'GitHub', from: 'From', ref: 'Ref', added: 'Added', status: 'Status', by: 'By', files: 'Files', check: 'Check', items: 'Changes', live: 'Live' },
+      sameGh: v => `${v} (same as live)`, notLive: v => `${v} (not live yet)`, openSite: 'Open site', openPage: 'Open page', openLink: 'Open link', filesN: n => `${n}`,
+      st: { ready: 'Ready', wip: 'In progress', ask: 'Needs you', other: 'Pending' },
+      today: 'today', yesterday: 'yesterday', daysAgo: n => `${n} ${n === 1 ? 'day' : 'days'} ago`, dayHead: (w, d) => w ? `${w[0].toUpperCase()}${w.slice(1)} · ${d}` : d,
+      noneYet: 'The list is empty so far.', noSites: 'The list has no live versions.', noReleases: 'No releases yet.',
+      setupH: 'No release list yet',
+      setupP: 'This tab shows what a release list file says: which version of each project is live, what is waiting to go out and what went out lately. The plugin only reads that file; it never releases anything.',
+      setupPh: 'Path to your release list, e.g. ~/releases/release-list.json', use: 'Use', saving: 'Reading…',
+      setupHint: 'You can also set it in Settings › Plugins › Project Desk › Release list file. The tab refreshes when the file changes.',
+      willH: 'Once it is set up you will see', will: [['What needs you', 'at the top; when the list lives in a bot’s folder, one click opens that bot’s chat'], ['The live version of each project', 'when it went out and whether it was checked after'], ['Recent releases', 'by day; open one to see what went out']],
+      fmtH: 'What the file looks like (JSON; any list can be empty)', hideTab: 'Hide this tab', hidden: 'Hidden. To bring it back: Settings › Plugins › Project Desk › Show Releases tab', fmtLink: 'Full format',
+      err: {
+        not_absolute: 'The path must start with / or ~', not_file: 'That is not a file', missing: 'No file at that path', too_large: 'The file is too large (over 2 MB)',
+        not_json: 'The file is not valid JSON', unreadable: 'The file could not be read'
+      },
+      errH: 'The release list cannot be read', errHelp: 'Projects and Bots are not affected. Fix the file or the path and this tab refreshes by itself.', change: 'Use another file', retry: 'Read again'
+    },
     openInOrca: 'Open in Orca', close: 'Close', previewTruncated: 'File too large: showing the first 1 MB', previewFailed: r => `Cannot read this file: ${r}`,
   }
 };

@@ -31,6 +31,7 @@ await shot(`${base}/icon.svg`, 'assets/icon.png', { width: 256, height: 256, rea
 await shot(`${base}/demo.html?view=projects&expand=Checkout%20redesign`, 'assets/screenshots/projects.png', { width: 1280, height: 800, scale: 1.25 });
 await shot(`${base}/demo.html?view=bots&theme=dark&expand=Code%20Reviewer`, 'assets/screenshots/bots.png', { width: 1280, height: 800, scale: 1.25 });
 await shot(`${base}/demo.html?view=projects&preview=1`, 'assets/screenshots/preview.png', { width: 1280, height: 800, scale: 1.25 });
+await shot(`${base}/demo.html?view=releases&expand=Gift%20cards`, 'assets/screenshots/releases.png', { width: 1280, height: 800, scale: 1.25 });
 await shot(`${base}/cover.html`, 'assets/cover.png', { width: 1600, height: 1000, ready: false });
 await browser.close();
 server.close();

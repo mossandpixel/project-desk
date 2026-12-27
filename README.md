@@ -12,6 +12,7 @@ Every project and every bot in Orca, at a glance: what needs you, what is moving
 - **A card per project.** What to look at, what is in progress and what was done lately, with how long ago each thing moved. On a workspace row, **Continue** (or **Handle** when it waits on you) opens the workspace and the terminal waiting on you. On a task row, **Continue** opens the task's plan in Orca.
 - **Plan, report and review a click away** (with task folders on). Click a file button to preview it beside the cards; **Open in Orca** in the preview opens the file itself.
 - **Bots tab.** What each bot is working on, its open items, how many it finished this week against last week, its average time and its next scheduled run.
+- **Releases tab** (optional). Point it at a release list file and it shows which version of each project is live and since when, what is waiting to go out and on whom, what went out lately and whether it was checked afterwards. Things waiting on you come first. It only reads; it never releases anything.
 - **Mark as done.** Put a task or workspace away when you are finished with it. It comes back by itself if its files change or the workspace becomes active again. **Show done** lists them, and **Restore** brings one back early.
 - English and Chinese, light and dark theme. It opens in the right sidebar, or as a full page from Orca's **New file** menu.
 
@@ -19,7 +20,11 @@ Every project and every bot in Orca, at a glance: what needs you, what is moving
 |---|---|---|
 | ![Projects tab](assets/screenshots/projects.png) | ![Bots tab](assets/screenshots/bots.png) | ![File preview](assets/screenshots/preview.png) |
 
-All pictures use invented projects and bots.
+| Releases |
+|---|
+| ![Releases tab](assets/screenshots/releases.png) |
+
+All pictures use invented projects, bots and releases.
 
 ## Install
 
@@ -60,6 +65,38 @@ my-project/
 
 A project with task folders lists its tasks. Other projects list their workspaces and latest sessions.
 
+## Release list (optional)
+
+The **Releases** tab reads one JSON file that you, a script or a bot keeps up to date. Set its path in **Settings › Plugins › Project Desk › Release list file**, or paste it into the tab. `~` means your home folder. The tab refreshes when the file changes. Without a file it shows how to set one up; **Show Releases tab** turns the tab off.
+
+```json
+{
+  "updated": "2027-03-18 15:20",
+  "nextRoundup": "2027-03-23 10:00 Tuesday release window",
+  "sites": [
+    { "project": "Northwind Store", "url": "https://example.com", "liveVersion": "v2.3.1",
+      "liveAt": "2027-03-18 11:05", "githubVersion": "v2.4.0-rc.1", "note": "Released on Tuesdays and Thursdays" }
+  ],
+  "pending": [
+    { "project": "Northwind Store", "title": "Gift cards at checkout", "from": "QA",
+      "status": "ask", "statusText": "Waiting for you to pick a day", "ref": "PR #212", "added": "2027-03-17" }
+  ],
+  "releases": [
+    { "at": "2027-03-18 11:05", "project": "Northwind Store", "version": "v2.3.1",
+      "items": ["Fix: tax shown twice"], "by": "Release bot", "files": 12,
+      "check": "ok", "checkText": "Checked checkout and cart", "link": "https://example.com" }
+  ]
+}
+```
+
+- Every field is optional and unknown fields are ignored. Times start with `YYYY-MM-DD` or `YYYY-MM-DD HH:mm`; any words after that are shown in the details.
+- **Needs you:** a pending entry with `"status": "ask"`, `"waitingOn": "you"`, or a `statusText` that says it waits on you (`waiting on you`, `等你`, `等主人`). Others show under **Getting ready**: `ready`, `wip` or anything else.
+- **Checked:** `"check": "ok"`; `"fail"` shows as a problem; anything else as not checked.
+- **Live versions:** when `githubVersion` differs from `liveVersion`, the card says the update is not live yet. A site without a `url` whose `liveVersion` says it was taken down (`taken down`, `offline`, `下架`) goes to the end, greyed out.
+- **Pictures:** a list name that starts with an Orca project's name (`Northwind Store site` → `Northwind Store`) uses that project's icon.
+- **Links:** only `http` and `https` addresses become buttons; Orca asks before opening a site the first time. All text is shown as plain text.
+- **Ask the bot:** when the file is inside a bot's folder (`~/.orca/bots/<folder>/`), things waiting on you get a button that opens that bot's chat.
+
 ## What it reads, and what it does not do
 
 It reads, only on this computer:
@@ -68,13 +105,14 @@ It reads, only on this computer:
 - From the `orca` command, read-only: bots and their items, schedules, project icons. No plugin API lists bots, so this runs `orca bot list`, `orca bot item list`, `orca automations list` and `orca repo list`. **Open chat** runs `orca bot chats open`.
 - Each bot's `bot.json` (`~/.orca/bots/*/bot.json`): only the `id` and `avatar` fields. Orca's own avatar pictures are read from the installed app when shown; they are not copied into this plugin. When a picture is missing, it draws its own face.
 - With **Read task folders** on: the plan, report and review files described above, and nothing else in your projects.
+- With a **Release list file** set: that one file, read-only, watched for changes. When it sits in a bot's folder, also that bot's `bot.json`, for its `id` only.
 
 It does not:
 
 - make network requests. Icons given as web addresses are not fetched.
 - call any AI model.
 - change your files. The only things it writes are its own storage and its own settings.
-- follow symbolic links, or accept absolute paths, `~` or `..` in the folder settings. Nothing outside a project is read.
+- follow symbolic links, or accept absolute paths, `~` or `..` in the task folder settings. Apart from the release list file you set, nothing outside a project is read.
 
 ## Permissions
 
@@ -87,7 +125,9 @@ The plugin runs as a **trusted worker**: its own code in a separate Node.js proc
 | `history:read` | Titles and times of recent agent sessions, for projects without task folders. Never the conversation. |
 | `agent:read` | Find the agent waiting in a workspace, so **Continue** and **Handle** can focus its terminal. |
 | `storage:own` | Its own notes: the rows you marked as done, the last tab you opened, and whether you closed the task folder tip. |
-| `settings:own` | Its own settings: time range, language, task folders and the switches above. |
+| `settings:own` | Its own settings: time range, language, task folders, the release list file and the switches above. |
+
+Opening a link from the Releases tab needs no permission: Orca asks you before it opens a site the first time.
 
 ## Settings
 
@@ -100,6 +140,8 @@ The plugin runs as a **trusted worker**: its own code in a separate Node.js proc
 | Read task folders | off |
 | Task folders, plan / report / review file names | see [Task folders](#task-folders-optional-off-by-default) |
 | Stalled after (days) | 7 |
+| Release list file | empty |
+| Show Releases tab | on |
 
 ## Known limits
 

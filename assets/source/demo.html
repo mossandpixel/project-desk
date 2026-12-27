@@ -1,0 +1,30 @@
+<!doctype html>
+<!-- Renders the plugin's own panel with invented data, for the README pictures.
+     demo.html?view=projects|bots&theme=light|dark&expand=<row text>&preview=1 -->
+<html><head><meta charset="utf-8"><link rel="stylesheet" href="../../src/ui.css"><style>
+:root{--orca-background:#fff;--orca-foreground:#18181b;--orca-border:#e7e7eb;--orca-muted-foreground:#6b6b74;--orca-primary:#2563eb;--orca-secondary:#f4f4f5}
+html.dark{--orca-background:#111113;--orca-foreground:#ececf0;--orca-border:#2a2a2f;--orca-muted-foreground:#9d9da6;--orca-primary:#60a5fa;--orca-secondary:#1d1d21}
+</style></head><body><script type="module">
+import { projectsData, botsData, avatarsData, previewFile, NOW } from './demo-data.mjs';
+import { NAME } from './brand.mjs';
+import { STRINGS } from '../../src/i18n.mjs';
+STRINGS.en.title = NAME;
+const q = new URLSearchParams(location.search);
+if (q.get('theme') === 'dark') document.documentElement.classList.add('dark');
+Date.now = () => NOW + 60000;
+globalThis.orca = {
+  locale: q.get('lang') || 'en-US',
+  host: { call: async (m, p) => m === 'settings.get' ? { settings: { readTaskFolders: true } } : m === 'storage.get' ? { value: p.key === 'view' ? q.get('view') : null } : { ok: true } },
+  plugin: { request: async n => n === 'projects.read' ? projectsData : n === 'bots.read' ? botsData : n === 'avatars.read' ? avatarsData : n === 'task.file' ? previewFile : { ok: true } },
+  on() {}, settings: { onDidChange() {} }
+};
+const { startDesk } = await import('../../src/ui.mjs');
+startDesk(globalThis.orca, document);
+await new Promise(r => setTimeout(r, 300));
+const target = q.get('expand');
+if (target) [...document.querySelectorAll('.row, .bot-top')].find(r => r.textContent.includes(target))?.click();
+await new Promise(r => setTimeout(r, 120));
+if (q.get('preview') === '1') [...document.querySelectorAll('.file-btn')].find(b => b.textContent.includes('Report'))?.click();
+await new Promise(r => setTimeout(r, 250));
+document.body.dataset.ready = '1';
+</script></body></html>

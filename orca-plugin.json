@@ -1,0 +1,174 @@
+{
+  "manifestVersion": 2,
+  "id": "project-desk",
+  "name": "Project Desk · 项目台",
+  "version": "0.1.0",
+  "description": "Every project and every Orca bot at a glance: what needs you, what is in progress and what just got done, with plan, report and review files one click away. 一眼看清每个项目和每个机器人：哪些等你、哪些在做、最近做完了什么，方案、报告、验收文件一点就开。",
+  "license": "MIT",
+  "author": {
+    "name": "mossandpixel"
+  },
+  "repository": "https://github.com/mossandpixel/project-desk",
+  "icon": "assets/icon.png",
+  "cover": {
+    "path": "assets/cover.png",
+    "alt": "Project cards and bot cards with questions waiting for you, work in progress and recent results"
+  },
+  "screenshots": [
+    {
+      "path": "assets/screenshots/projects.png",
+      "alt": "Projects tab: questions from bots, then a card per project with tasks to look at, in progress and recently done",
+      "caption": "Projects",
+      "theme": "light"
+    },
+    {
+      "path": "assets/screenshots/bots.png",
+      "alt": "Bots tab in dark theme: bots waiting on your reply, busy bots with their open items and this week's results",
+      "caption": "Bots",
+      "theme": "dark"
+    },
+    {
+      "path": "assets/screenshots/preview.png",
+      "alt": "A task report opened in a preview beside the project cards",
+      "caption": "File preview",
+      "theme": "light"
+    }
+  ],
+  "execution": "trusted-worker",
+  "engines": {
+    "orca": ">=1.4.259"
+  },
+  "pluginApi": 1,
+  "main": "src/worker.mjs",
+  "capabilities": [
+    {
+      "kind": "workspace:read"
+    },
+    {
+      "kind": "workspace:write"
+    },
+    {
+      "kind": "history:read"
+    },
+    {
+      "kind": "agent:read"
+    },
+    {
+      "kind": "storage:own"
+    },
+    {
+      "kind": "settings:own"
+    }
+  ],
+  "contributes": {
+    "panels": [
+      {
+        "id": "desk",
+        "title": "Project Desk · 项目台",
+        "icon": "layers",
+        "entry": "src/panel.html",
+        "ui": "html"
+      }
+    ],
+    "customEditors": [
+      {
+        "id": "desk",
+        "title": "Project Desk · 项目台",
+        "extensions": [
+          ".projectdesk"
+        ],
+        "entry": "src/editor.html",
+        "priority": "default"
+      }
+    ],
+    "newFiles": [
+      {
+        "id": "desk",
+        "title": "Project Desk · 项目台（整页）",
+        "extension": ".projectdesk"
+      }
+    ],
+    "settings": [
+      {
+        "key": "rangeDays",
+        "title": "Time range in days · 时间范围（天）",
+        "type": "integer",
+        "default": 14,
+        "enum": [
+          7,
+          14,
+          30
+        ]
+      },
+      {
+        "key": "showSessionTitles",
+        "title": "Show session titles · 显示会话标题",
+        "type": "boolean",
+        "default": true
+      },
+      {
+        "key": "showPairedHosts",
+        "title": "Include paired Orca servers · 显示配对服务器上的工作区",
+        "type": "boolean",
+        "default": false
+      },
+      {
+        "key": "language",
+        "title": "Language · 语言 (auto / zh / en)",
+        "type": "string",
+        "default": "auto",
+        "enum": [
+          "auto",
+          "zh",
+          "en"
+        ]
+      },
+      {
+        "key": "readTaskFolders",
+        "title": "Read task folders · 读取任务文件夹",
+        "type": "boolean",
+        "default": false,
+        "description": "Off by default. When on, the plugin reads the plan, report and review files in the task folders below, inside each project on this computer, to list tasks and their status. It reads nothing else and never writes. 默认关闭。打开后，插件会读取本机每个项目里下面这些任务文件夹中的方案、报告、验收文件，用来列出任务和状态；不读别处，也不写任何文件。"
+      },
+      {
+        "key": "taskFolders",
+        "title": "Task folders · 任务文件夹",
+        "type": "string",
+        "default": "tasks, knowledge-base/tasks, docs/tasks",
+        "maxLength": 400,
+        "description": "Relative to each project, separated by commas. Absolute paths, ~ and .. are ignored; links that lead outside the project are not followed. 相对每个项目，用逗号分开。绝对路径、~ 和 .. 会被忽略；指向项目外面的链接不会跟随。"
+      },
+      {
+        "key": "planFiles",
+        "title": "Plan file names · 方案文件名",
+        "type": "string",
+        "default": "01-plan.md, plan.md",
+        "maxLength": 200,
+        "description": "* matches any characters. * 代表任意字符。"
+      },
+      {
+        "key": "reportFiles",
+        "title": "Report file names · 报告文件名",
+        "type": "string",
+        "default": "02-report*.md, report*.md",
+        "maxLength": 200
+      },
+      {
+        "key": "reviewFiles",
+        "title": "Review file names · 验收文件名",
+        "type": "string",
+        "default": "03-review*.md, review*.md",
+        "maxLength": 200,
+        "description": "The last conclusion line (结论： / Verdict:) decides; a 最终结论 / Final verdict line wins. Wording it cannot read for sure shows as “has a review”. 以最后一条结论为准（有「最终结论」时以它为准）；看不准的写法显示为「有验收记录」。"
+      },
+      {
+        "key": "staleDays",
+        "title": "Stalled after (days) · 多少天没动算搁置",
+        "type": "integer",
+        "default": 7,
+        "minimum": 1,
+        "maximum": 365
+      }
+    ]
+  }
+}

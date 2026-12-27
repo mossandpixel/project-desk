@@ -1,0 +1,4 @@
+node_modules/
+.orca/
+*.projectdesk
+.DS_Store

@@ -1,0 +1,37 @@
+<!doctype html>
+<!-- The cover. The name and tagline come from brand.mjs. -->
+<html><head><meta charset="utf-8"><style>
+html, body { margin: 0; width: 1600px; height: 1000px; overflow: hidden; font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif; }
+body { background: radial-gradient(1200px 700px at 85% 15%, #ede9fe 0%, transparent 60%), radial-gradient(900px 700px at 0% 100%, #e0f2fe 0%, transparent 55%), #f8fafc; color: #0f172a; }
+.left { position: absolute; left: 110px; top: 210px; width: 560px; }
+.brand { display: flex; align-items: center; gap: 22px; }
+.brand img { width: 96px; height: 96px; border-radius: 24px; box-shadow: 0 12px 30px rgba(79, 70, 229, .25); }
+h1 { margin: 0; font-size: 64px; letter-spacing: -.02em; line-height: 1.05; }
+.tag { margin: 34px 0 30px; font-size: 30px; line-height: 1.35; color: #334155; }
+ul { margin: 0; padding: 0; list-style: none; font-size: 22px; color: #475569; }
+li { display: flex; align-items: center; gap: 14px; margin: 14px 0; }
+li i { width: 26px; height: 26px; border-radius: 50%; display: inline-grid; place-items: center; color: #fff; font-style: normal; font-size: 14px; font-weight: 800; }
+.w { position: absolute; border-radius: 22px; overflow: hidden; background: #fff; box-shadow: 0 30px 80px rgba(15, 23, 42, .18), 0 2px 8px rgba(15, 23, 42, .06); }
+.w iframe { border: 0; display: block; transform-origin: 0 0; }
+.w1 { left: 760px; top: 110px; width: 760px; height: 600px; }
+.w1 iframe { width: 1100px; height: 868px; transform: scale(.691); }
+.w2 { left: 1010px; top: 520px; width: 470px; height: 400px; }
+.w2 iframe { width: 540px; height: 460px; transform: scale(.8704); }
+</style></head><body>
+<div class="left">
+  <div class="brand"><img src="../icon.png" alt=""><h1 id="name"></h1></div>
+  <p class="tag" id="tag"></p>
+  <ul>
+    <li><i style="background:#f59e0b">!</i>Questions from your bots, in one place</li>
+    <li><i style="background:#22c55e">✓</i>Plans, reports and reviews one click away</li>
+    <li><i style="background:#6366f1">▶</i>Reads Orca locally: no network, no AI calls</li>
+  </ul>
+</div>
+<div class="w w1"><iframe src="demo.html?view=projects" scrolling="no"></iframe></div>
+<div class="w w2"><iframe src="demo.html?view=bots&theme=dark" scrolling="no"></iframe></div>
+<script type="module">
+  import { NAME, TAGLINE } from './brand.mjs';
+  document.getElementById('name').textContent = NAME;
+  document.getElementById('tag').textContent = TAGLINE;
+</script>
+</body></html>
